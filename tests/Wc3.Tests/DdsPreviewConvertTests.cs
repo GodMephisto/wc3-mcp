@@ -1,8 +1,7 @@
 // tests/Wc3.Tests/DdsPreviewConvertTests.cs
 using System.Buffers.Binary;
 using System.Text;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
+using SkiaSharp;
 using Wc3.Commands;
 using Wc3.Model;
 using Wc3.Render;
@@ -44,30 +43,30 @@ public class DdsPreviewConvertTests
     private static void AssertSolidRedPng(byte[] png)
     {
         Assert.Equal(new byte[] { 0x89, 0x50, 0x4E, 0x47 }, png[..4]);
-        using var image = Image.Load<Rgba32>(png);
+        using var image = SafeImages.Load(png);
         Assert.Equal(4, image.Width);
         Assert.Equal(4, image.Height);
-        Assert.Equal(new Rgba32(255, 0, 0, 255), image[0, 0]);
-        Assert.Equal(new Rgba32(255, 0, 0, 255), image[3, 3]);
+        Assert.Equal(new SKColor(255, 0, 0, 255), image.GetPixel(0, 0));
+        Assert.Equal(new SKColor(255, 0, 0, 255), image.GetPixel(3, 3));
     }
 
     [Fact]
     public void Dds_file_previews_as_a_png_image()
     {
-        var p = FilePreviewCommand.Execute(Map(), "war3mapImported\\tex.dds");
-        Assert.Equal("image", p.Kind);
-        Assert.Contains("4x4 DDS", p.Info);
-        Assert.NotNull(p.Png);
-        AssertSolidRedPng(p.Png!);
+        var preview = FilePreviewCommand.Execute(Map(), "war3mapImported\\tex.dds");
+        Assert.Equal("image", preview.Kind);
+        Assert.Contains("4x4 DDS", preview.Info);
+        Assert.NotNull(preview.Png);
+        AssertSolidRedPng(preview.Png!);
     }
 
     [Fact]
     public void Undecodable_dds_degrades_to_a_hex_dump_instead_of_throwing()
     {
-        var p = FilePreviewCommand.Execute(Map(), "war3mapImported\\broken.dds");
-        Assert.Equal("binary", p.Kind);
-        Assert.Null(p.Png);
-        Assert.NotNull(p.Text);
+        var preview = FilePreviewCommand.Execute(Map(), "war3mapImported\\broken.dds");
+        Assert.Equal("binary", preview.Kind);
+        Assert.Null(preview.Png);
+        Assert.NotNull(preview.Text);
     }
 
     [Fact]

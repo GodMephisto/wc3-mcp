@@ -1,6 +1,5 @@
 // tests/Wc3.Tests/PathingImageCommandTests.cs
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
+using SkiaSharp;
 using War3Net.Build.Environment; // MapPathingMap, PathingType
 using Wc3.Commands;
 using Wc3.Model;
@@ -25,15 +24,15 @@ public class PathingImageCommandTests
     public void Export_writes_a_png_with_a_legend_of_the_flags()
     {
         var doc = Blank();
-        var r = PathingExportPngCommand.Export(doc);
+        var result = PathingExportPngCommand.Export(doc);
 
-        Assert.True(r.Ok, r.Message);
-        Assert.NotNull(r.Png);
-        Assert.Equal((int)Map(doc).Width, r.Width);
-        Assert.Equal((int)Map(doc).Height, r.Height);
+        Assert.True(result.Ok, result.Message);
+        Assert.NotNull(result.Png);
+        Assert.Equal((int)Map(doc).Width, result.Width);
+        Assert.Equal((int)Map(doc).Height, result.Height);
 
-        Assert.NotNull(r.Legend);
-        var names = r.Legend!.Select(l => l.Name).ToList();
+        Assert.NotNull(result.Legend);
+        var names = result.Legend!.Select(l => l.Name).ToList();
         Assert.Contains("none", names);
         Assert.Contains("Walk", names);
         Assert.Contains("Water", names);
@@ -46,8 +45,8 @@ public class PathingImageCommandTests
         PathingCommand.Paint(doc, 8, 8, 2, PathingType.Walk);
         var before = Map(doc).Cells.ToList();
 
-        var r = PathingExportPngCommand.Export(doc);
-        Assert.True(r.Ok, r.Message);
+        var result = PathingExportPngCommand.Export(doc);
+        Assert.True(result.Ok, result.Message);
         Assert.Equal(before, Map(doc).Cells);
     }
 
@@ -58,13 +57,13 @@ public class PathingImageCommandTests
         PathingCommand.Paint(doc, 8, 8, 2, PathingType.Walk | PathingType.Build);
         PathingCommand.Paint(doc, 20, 20, 1, PathingType.Water);
 
-        var r = PathingExportPngCommand.Export(doc);
-        Assert.True(r.Ok, r.Message);
+        var result = PathingExportPngCommand.Export(doc);
+        Assert.True(result.Ok, result.Message);
 
-        var map = Map(doc);
-        int w = (int)map.Width, h = (int)map.Height;
-        Assert.True(PathingPng.TryDecodeRegion(r.Png!, w, h, out var cells, out var error), error);
-        Assert.Equal(map.Cells, cells);
+        var pathing = Map(doc);
+        int w = (int)pathing.Width, h = (int)pathing.Height;
+        Assert.True(PathingPng.TryDecodeRegion(result.Png!, w, h, out var cells, out var error), error);
+        Assert.Equal(pathing.Cells, cells);
     }
 
     [Fact]
@@ -76,8 +75,8 @@ public class PathingImageCommandTests
         var png = PathingExportPngCommand.Export(src).Png!;
 
         var dst = Blank();
-        var r = PathingImportPngCommand.Import(dst, png);
-        Assert.True(r.Ok, r.Message);
+        var result = PathingImportPngCommand.Import(dst, png);
+        Assert.True(result.Ok, result.Message);
         Assert.Equal(Map(src).Cells, Map(dst).Cells);
     }
 
@@ -86,31 +85,26 @@ public class PathingImageCommandTests
     {
         var doc = Blank();
         int w = (int)Map(doc).Width, h = (int)Map(doc).Height;
-        using var image = new Image<Rgba32>(w, h);
+        using var image = SafeImages.NewBitmap(w, h);
         for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++)
-                image[x, y] = new Rgba32(0, 0, 0);
-        image[1, 1] = new Rgba32(255, 0, 255);   // not a palette colour
+                image.SetPixel(x, y, new SKColor(0, 0, 0));
+        image.SetPixel(1, 1, new SKColor(255, 0, 255)); // not a palette colour
 
-        using var ms = new MemoryStream();
-        image.SaveAsPng(ms);
-
-        var r = PathingImportPngCommand.Import(doc, ms.ToArray());
-        Assert.False(r.Ok);
-        Assert.Contains("unknown pathing colour", r.Message);
+        var result = PathingImportPngCommand.Import(doc, SafeImages.EncodePng(image));
+        Assert.False(result.Ok);
+        Assert.Contains("unknown pathing colour", result.Message);
     }
 
     [Fact]
     public void Import_refuses_an_image_smaller_than_the_grid()
     {
         var doc = Blank();
-        using var image = new Image<Rgba32>(1, 1);
-        image[0, 0] = new Rgba32(0, 0, 0);
-        using var ms = new MemoryStream();
-        image.SaveAsPng(ms);
+        using var image = SafeImages.NewBitmap(1, 1);
+        image.SetPixel(0, 0, new SKColor(0, 0, 0));
 
-        var r = PathingImportPngCommand.Import(doc, ms.ToArray());
-        Assert.False(r.Ok);
+        var result = PathingImportPngCommand.Import(doc, SafeImages.EncodePng(image));
+        Assert.False(result.Ok);
     }
 
     [Fact]
@@ -120,7 +114,7 @@ public class PathingImageCommandTests
         {
             ["war3map.j"] = new byte[] { 0x2F, 0x2F },
         }));
-        var r = PathingExportPngCommand.Export(doc);
-        Assert.False(r.Ok);
+        var result = PathingExportPngCommand.Export(doc);
+        Assert.False(result.Ok);
     }
 }
