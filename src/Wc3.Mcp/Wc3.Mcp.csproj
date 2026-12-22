@@ -23,6 +23,9 @@
          isolated to this exe — never add them to the version-pinned projects. -->
     <PackageReference Include="ModelContextProtocol" Version="1.4.1" />
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="8.0.1" />
+    <!-- Transitive pin. ModelContextProtocol 1.4.1 pulls Microsoft.Extensions.AI.Abstractions 10.5.2,
+         which pulls System.Text.Json 10.0.6. The fixed release is 10.0.16. -->
+    <PackageReference Include="System.Text.Json" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>
